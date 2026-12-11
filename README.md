@@ -50,31 +50,98 @@ The values marked `ASSUMPTION` in the code (efficiencies, palm spacing, canopy c
 
 ## WhatsApp bot
 
-[`bot.py`](bot.py) is a small Flask server for the Twilio WhatsApp sandbox. Send **PLAN** and it replies with tomorrow's pump minutes and the week's salt flush day, for a sample farm for now:
+The bot is built so that **a farm worker never has to read or type**. Many workers on Liwa farms are migrants, and some can't read, so there are two roles:
+
+- **Farm owner or supervisor (can read):** sets the farm up once by text chat and adds workers by phone number.
+- **Farm worker:** only ever receives **voice notes** and a **picture card**, and replies with 👍.
+
+### Farm owner setup
+
+The first time the owner messages the bot, it asks a few questions in **English, Arabic or Urdu**:
+
+1. Language
+2. Farm location (a WhatsApp location pin)
+3. Number of palms
+4. Irrigation method (flood, bubbler or drip)
+5. Bucket test: seconds to fill a 10-liter bucket at one palm, which gives the pump flow
+6. Usual pump minutes per day, which is the baseline for water saved
+7. Well salinity from an EC meter (or SKIP to use a typical Liwa value until they have one)
+
+Then the owner adds each worker, optionally with their language: `WORKER 050 123 4567 urdu`.
+
+### What a worker gets
+
+1. The worker sends anything (a 👋 is enough).
+2. If the owner didn't set their language, they get two short voice notes, *"for Urdu send the Pakistani flag"* and *"for Arabic send the UAE flag"*, and reply with a flag.
+3. **Every evening at 6 pm** (UAE time) they get:
+   - a **picture card** with only numbers and icons, so it works in any language: tomorrow's pump minutes in large type, and the week ahead with the Saturday salt flush in blue
+   - a **voice note** (Pakistani Urdu or Emirati Arabic voice): *"Tomorrow, Sunday, run the pump for 8 minutes for each palm. On Saturday, wash out the salt: run the pump for 41 minutes. After watering, send a thumbs up."*
+4. They reply 👍 after watering and hear "thank you". Any other message, including a voice note, gets tomorrow's plan again.
+
+The owner gets the same picture and voice note, plus the plan as text:
 
 ```
-Tomorrow (Sun 13 Dec): run the pump 8 min per palm.
-Salt flush on Sat 19 Dec: run 41 min that day (32 min extra) to wash salt below the roots.
-Your well water (8.0 dS/m) is salty: this plan protects about 97% of the harvest.
+Tomorrow (Sun 13/12): run the pump 8 min per palm.
+Next salt flush: Sat 19/12, 41 min.
+Your well water is salty (8.0 dS/m): this plan protects about 97% of the harvest.
+Send 👍 after watering.
 ```
 
-To run it:
+Owner commands:
 
-1. `pip install -r requirements.txt`, then `python bot.py` (listens on port 5000).
-2. Make port 5000 public with a tunnel such as [ngrok](https://ngrok.com/) (`ngrok http 5000`).
-3. In the Twilio Console, open **Messaging → Try it out → Send a WhatsApp message** and set **When a message comes in** to `https://<your-tunnel-url>/whatsapp` (method POST).
-4. From your phone, send the sandbox's `join <code>` message, then **PLAN**.
+| Command | What it does |
+|---|---|
+| `PLAN` / `خطة` / `پلان` | Tomorrow's pump time |
+| `EC 7.5` | Save a new salinity reading |
+| `SAVED` / `توفير` / `بچت` | Water saved this week compared with the usual pump time |
+| `WORKER 0501234567 [urdu/arabic]` | Add a worker |
+| `WORKERS`, `REMOVE 0501234567` | List or remove workers |
+| 👍 / `DONE` | Confirm watering (logged as evidence) |
+| `HELP`, `LANGUAGE`, `RESET` | Options, change language, start setup again |
 
-To reject requests that don't come from Twilio, set `TWILIO_AUTH_TOKEN` and `PUBLIC_URL` (the full webhook URL) before starting the server.
+Arabic and Urdu digits are understood, and EC readings in µS/cm are converted automatically. Voice notes use [edge-tts](https://github.com/rany2/edge-tts), a free, unofficial interface to Microsoft's neural voices. It's fine for a prototype; a real launch would switch to Azure Speech, which offers the same voices.
+
+### Code
+
+| File | Role |
+|---|---|
+| [`irrigation.py`](irrigation.py) | The salinity-aware calculation |
+| [`advice.py`](advice.py) | Turns a farm + forecast into tomorrow's advice, with a fixed weekly flush day |
+| [`conversation.py`](conversation.py) | Setup questions and commands |
+| [`texts.py`](texts.py) | Every message and voice script in English, Arabic and Urdu |
+| [`media.py`](media.py) | Voice notes (edge-tts) and number-only picture cards (Pillow) |
+| [`db.py`](db.py) | SQLite: farms, workers, salinity readings, message log, evening sends |
+| [`scheduler.py`](scheduler.py) + [`messaging.py`](messaging.py) | The 6 pm message through the Twilio API |
+| [`bot.py`](bot.py) | Flask webhook for Twilio |
+| [`manage.py`](manage.py) | Team tools: chat in the terminal, send now, report |
+
+### Try it without WhatsApp
+
+```
+pip install -r requirements.txt
+python manage.py chat        # chat in the terminal: /loc 23.13 53.77 sends a pin, /as 0501234567 switches to a worker
+python manage.py send-now    # print tonight's message for every farm (dry run without Twilio settings)
+python manage.py report      # farms, workers, salinity readings, sends and 👍 replies
+python -m unittest -v        # all tests, no internet needed
+```
+
+### Connect it to WhatsApp
+
+1. Copy `.env.example` to `.env` and fill in your Twilio Account SID, Auth Token, sandbox number and webhook address.
+2. Run `python bot.py` (port 5000) and make it public with a tunnel such as [ngrok](https://ngrok.com/): `ngrok http 5000`.
+3. In the Twilio WhatsApp sandbox settings, set **When a message comes in** to `https://<your-tunnel>/whatsapp` (POST).
+4. From your phone, send the sandbox's `join <code>` message, then **hi**.
+
+WhatsApp only delivers the evening message if the person has messaged the bot in the last 24 hours, which is one reason every message asks for a 👍. Pictures and voice notes are served from `/media` on the same public address.
 
 ## Plan
 
 1. Salinity-aware calculation with tests **(done)**
-2. WhatsApp webhook that replies with tomorrow's plan **(done, sample farm)**
-3. Setup flow, with farm profiles and salinity readings stored in SQLite
-4. Daily scheduled message for each farm
-5. Voice notes in and out (Arabic, Urdu) and reading the EC meter from a photo
-6. Testing with at least 2 real Liwa farmers by 15 December
+2. WhatsApp webhook **(done)**
+3. Setup chat, with farm profiles and salinity readings stored in SQLite **(done)**
+4. Evening message for each farm **(done)**
+5. Arabic and Urdu messages, voice notes and picture cards for workers who can't read **(done, native-speaker review pending)**; understanding workers' voice notes and reading the EC meter from a photo next
+6. Testing with real farmers by 15 December
 7. Impact numbers: groundwater saved per farm per season, and the salinity trend
 8. Stretch goal: monthly Sentinel-2 greenness check against neighbouring farms
 9. Final submission by 19 December

@@ -1,81 +1,61 @@
-"""Tests for bot.py (no network). Run with:  python -m unittest -v"""
+"""Webhook tests (no network). Run with:  py -m unittest -v"""
 
 import base64
 import hashlib
 import hmac
 import os
-import unittest
 from unittest import mock
 
 import bot
+from _testenv import FORECAST, EnvTestCase
 
-bot.app.logger.disabled = True   # keep expected error logs out of test output
-# Today + 7 days, ET0 in mm
-FORECAST = [(f"2026-12-{d:02d}", 4.0, 25) for d in range(12, 20)]
+bot.app.logger.disabled = True
+PHONE = "whatsapp:+971500000000"
 
 
-class BotTest(unittest.TestCase):
+@mock.patch("irrigation.fetch_et0", return_value=FORECAST)
+class Webhook(EnvTestCase):
     def setUp(self):
-        bot._forecast_cache.clear()
+        super().setUp()
         self.client = bot.app.test_client()
 
-    def send(self, text, headers=None):
-        return self.client.post("/whatsapp", data={"Body": text, "From": "whatsapp:+971500000000"},
-                                headers=headers or {})
+    def send(self, body="", **extra):
+        return self.client.post("/whatsapp", data={"Body": body, "From": PHONE, **extra})
 
-    @mock.patch("irrigation.fetch_et0", return_value=FORECAST)
-    def test_plan_reply(self, _):
-        r = self.send("PLAN")
+    def test_health(self, _):
+        self.assertEqual(self.client.get("/").get_data(as_text=True), "ok")
+
+    def test_first_message_asks_language(self, _):
+        r = self.send("hi")
         self.assertEqual(r.status_code, 200)
-        text = r.get_data(as_text=True)
-        self.assertIn("<Response><Message>", text)
-        self.assertIn("Tomorrow (Sun 13 Dec)", text)
-        self.assertIn("Salt flush on Sat 19 Dec", text)
+        self.assertIn("<Response><Message><Body>Welcome", r.get_data(as_text=True))
 
-    @mock.patch("irrigation.fetch_et0", return_value=FORECAST)
-    def test_help(self, fetch):
-        text = self.send("hi").get_data(as_text=True)
-        self.assertIn("Send PLAN", text)
-        fetch.assert_not_called()
+    def test_location_pin_fields(self, _):
+        self.send("hi")
+        self.send("1")
+        text = self.send("", Latitude="23.13", Longitude="53.77").get_data(as_text=True)
+        self.assertIn("How many palm", text)
 
-    @mock.patch("irrigation.fetch_et0", side_effect=OSError("offline"))
-    def test_weather_down(self, _):
-        r = self.send("plan")
-        self.assertEqual(r.status_code, 200)
-        self.assertIn("not reachable", r.get_data(as_text=True))
+    def test_missing_sender_rejected(self, _):
+        self.assertEqual(self.client.post("/whatsapp", data={"Body": "hi"}).status_code, 400)
 
-    @mock.patch("irrigation.fetch_et0", return_value=FORECAST)
-    def test_forecast_cached(self, fetch):
-        self.send("plan")
-        self.send("plan")
-        self.assertEqual(fetch.call_count, 1)
-
-    def test_missing_tomorrow(self):
-        forecast = [FORECAST[0], ("2026-12-13", None, None)] + FORECAST[2:]
-        self.assertIn("no weather forecast for tomorrow", bot.plan_message(bot.DEMO_FARM, forecast))
-
-    def test_too_salty(self):
-        farm = bot.ir.Farm(lat=0, lon=0, palms=1, well_ec=80.0)
-        self.assertIn("too salty", bot.plan_message(farm, FORECAST))
+    def test_xml_escaped(self, _):
+        self.assertNotIn("<b>", bot.twiml("<b>").get_data(as_text=True))
 
 
-class SignatureTest(unittest.TestCase):
+@mock.patch("irrigation.fetch_et0", return_value=FORECAST)
+class Signature(EnvTestCase):
     URL = "https://example.test/whatsapp"
 
     def sign(self, params, token="secret"):
         data = self.URL + "".join(k + params[k] for k in sorted(params))
         return base64.b64encode(hmac.new(token.encode(), data.encode(), hashlib.sha1).digest()).decode()
 
-    @mock.patch("irrigation.fetch_et0", return_value=FORECAST)
     def test_signature_checked_when_token_set(self, _):
+        os.environ.update(TWILIO_AUTH_TOKEN="secret", PUBLIC_URL=self.URL)
         client = bot.app.test_client()
-        params = {"Body": "plan", "From": "whatsapp:+971500000000"}
-        with mock.patch.dict(os.environ, {"TWILIO_AUTH_TOKEN": "secret", "PUBLIC_URL": self.URL}):
-            good = client.post("/whatsapp", data=params, headers={"X-Twilio-Signature": self.sign(params)})
-            bad = client.post("/whatsapp", data=params, headers={"X-Twilio-Signature": "wrong"})
+        params = {"Body": "hi", "From": PHONE}
+        good = client.post("/whatsapp", data=params, headers={"X-Twilio-Signature": self.sign(params)})
+        bad = client.post("/whatsapp", data=params, headers={"X-Twilio-Signature": "wrong"})
         self.assertEqual(good.status_code, 200)
         self.assertEqual(bad.status_code, 403)
-
-
-if __name__ == "__main__":
-    unittest.main()

@@ -1,99 +1,66 @@
 """
-WhatsApp bot (Twilio webhook): replies with tomorrow's irrigation plan.
+WhatsApp bot (Twilio webhook): setup chat, commands, workers, and the 6 pm evening message.
+Replies can be several messages: a picture card with a caption, then a voice note.
 
-Run:   python bot.py          (listens on http://localhost:5000)
-Twilio sandbox "When a message comes in" -> https://<public-url>/whatsapp
+Run:   py bot.py          (listens on http://localhost:5000)
+Twilio sandbox "When a message comes in" -> https://<public-url>/whatsapp  (POST)
 
-Optional env vars:
-  TWILIO_AUTH_TOKEN + PUBLIC_URL   check that requests really come from Twilio
-  PORT                             default 5000
+Settings come from .env (see .env.example):
+  TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM   needed to send the evening message
+  PUBLIC_URL        full webhook URL; with the auth token set, requests not signed by Twilio get 403.
+                    Also used to build /media links for pictures and voice notes.
+  DAILY_SEND_HOUR   default 18 (UAE time)
+  PORT              default 5000
 """
 
 import base64
 import hashlib
 import hmac
-import os
-import time
-from datetime import date
 from xml.sax.saxutils import escape
 
-from flask import Flask, Response, abort, request
+from flask import Flask, Response, abort, request, send_from_directory
 
-import irrigation as ir
+import config
+import conversation
+import media
+import scheduler
 
 app = Flask(__name__)
 
-# Hardcoded demo farm until the setup flow + database exist (step 2)
-DEMO_FARM = ir.Farm(lat=23.13, lon=53.77, palms=200, well_ec=8.0,
-                    method="bubbler", usual_minutes_per_day=20)
 
-HELP_WORDS = {"help", "hi", "hello", "start", "?", "مرحبا", "السلام عليكم"}
-HELP_TEXT = ("Liwa irrigation advisor\n"
-             "Send PLAN to get tomorrow's pump time and this week's salt flush day.")
-
-CACHE_SECONDS = 3600
-_forecast_cache = {}   # (lat, lon) -> (fetched_at, forecast)
-
-
-def get_forecast(lat: float, lon: float) -> list:
-    """8-day forecast (today + 7), cached for an hour."""
-    key = (lat, lon)
-    hit = _forecast_cache.get(key)
-    if hit and time.time() - hit[0] < CACHE_SECONDS:
-        return hit[1]
-    forecast = ir.fetch_et0(lat, lon, days=8)
-    _forecast_cache[key] = (time.time(), forecast)
-    return forecast
-
-
-def day_name(iso: str) -> str:
-    return date.fromisoformat(iso).strftime("%a %d %b")
-
-
-def plan_message(farm: ir.Farm, forecast: list) -> str:
-    """Text reply from a forecast that starts today; plans tomorrow + 6 days."""
-    week_days = forecast[1:8]
-    try:
-        week = ir.plan_week(farm, week_days)
-    except ir.TooSaltyError as e:
-        return str(e)
-
-    first = week["days"][0]
-    if first["date"] != week_days[0][0]:
-        return "Sorry, there is no weather forecast for tomorrow yet. Try again later."
-
-    lines = [f"Tomorrow ({day_name(first['date'])}): run the pump "
-             f"{max(1, round(first['minutes_per_palm']))} min per palm."]
-
-    flush = week["flush_minutes_per_palm"]
-    if flush >= 1:
-        last = week["days"][-1]
-        total = round(last["minutes_per_palm"] + flush)
-        lines.append(f"Salt flush on {day_name(week['flush_day'])}: run {total} min "
-                     f"that day ({round(flush)} min extra) to wash salt below the roots.")
-
-    if week["yield_target_pct"] < farm.target_yield_pct:
-        lines.append(f"Your well water ({farm.well_ec} dS/m) is salty: this plan protects "
-                     f"about {week['yield_target_pct']:.0f}% of the harvest.")
-    return "\n".join(lines)
-
-
-def twiml(text: str) -> Response:
-    xml = ('<?xml version="1.0" encoding="UTF-8"?>'
-           f"<Response><Message>{escape(text)}</Message></Response>")
+def twiml(parts) -> Response:
+    """One <Message> per part; media needs a public URL, otherwise only the text is sent."""
+    if isinstance(parts, str):
+        parts = [conversation.Part(parts)]
+    messages = []
+    for part in parts:
+        url = media.public_url(part.media)
+        if not (part.text or url):
+            continue
+        inner = (f"<Body>{escape(part.text)}</Body>" if part.text else "") + \
+                (f"<Media>{escape(url)}</Media>" if url else "")
+        messages.append(f"<Message>{inner}</Message>")
+    xml = '<?xml version="1.0" encoding="UTF-8"?><Response>' + "".join(messages) + "</Response>"
     return Response(xml, mimetype="application/xml")
 
 
 def valid_twilio_signature() -> bool:
     """Twilio signs url + sorted POST params with HMAC-SHA1. Skipped if no token is set."""
-    token = os.environ.get("TWILIO_AUTH_TOKEN")
+    token = config.get("TWILIO_AUTH_TOKEN")
     if not token:
         return True
-    url = os.environ.get("PUBLIC_URL", request.url)
+    url = config.get("PUBLIC_URL", request.url)
     data = url + "".join(k + request.form[k] for k in sorted(request.form))
     digest = hmac.new(token.encode(), data.encode(), hashlib.sha1).digest()
     expected = base64.b64encode(digest).decode()
     return hmac.compare_digest(expected, request.headers.get("X-Twilio-Signature", ""))
+
+
+def _float(name: str):
+    try:
+        return float(request.form[name])
+    except (KeyError, ValueError):
+        return None
 
 
 @app.get("/")
@@ -101,24 +68,28 @@ def health():
     return "ok"
 
 
+@app.get("/media/<path:name>")
+def media_file(name):
+    """Pictures and voice notes, fetched by Twilio when it delivers a message."""
+    return send_from_directory(media.media_dir(), name)
+
+
 @app.post("/whatsapp")
 def whatsapp():
     if not valid_twilio_signature():
         abort(403)
-
-    body = request.form.get("Body", "").strip().lower()
-    app.logger.info("message from %s: %r", request.form.get("From"), body)
-
-    if body in HELP_WORDS:
-        return twiml(HELP_TEXT)
-
-    try:
-        forecast = get_forecast(DEMO_FARM.lat, DEMO_FARM.lon)
-    except Exception:
-        app.logger.exception("weather fetch failed")
-        return twiml("Sorry, the weather service is not reachable right now. Try again soon.")
-    return twiml(plan_message(DEMO_FARM, forecast))
+    phone = request.form.get("From", "")
+    if not phone:
+        abort(400)
+    # A shared location pin arrives as Latitude / Longitude; voice notes and photos as MediaContentType0
+    media_type = request.form.get("MediaContentType0") if request.form.get("NumMedia", "0") != "0" else None
+    reply = conversation.handle(phone, request.form.get("Body", ""),
+                                lat=_float("Latitude"), lon=_float("Longitude"), media_type=media_type)
+    return twiml(reply)
 
 
 if __name__ == "__main__":
-    app.run(port=int(os.environ.get("PORT", 5000)))
+    scheduler.start()
+    media.warm_up()
+    print(f"Evening messages go out from {scheduler.send_hour()}:00 UAE time.")
+    app.run(port=int(config.get("PORT", 5000)))
