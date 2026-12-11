@@ -43,15 +43,34 @@ Needs Python 3.10 or later and no extra packages.
 ```
 python irrigation.py             # live 7-day forecast for a sample Liwa farm
 python irrigation.py --offline   # sample weather, no internet needed
-python -m unittest -v            # 19 tests
+python -m unittest -v            # all tests
 ```
 
 The values marked `ASSUMPTION` in the code (efficiencies, palm spacing, canopy cover, usual pump time) will be replaced with real values from the farmers we test with.
 
+## WhatsApp bot
+
+[`bot.py`](bot.py) is a small Flask server for the Twilio WhatsApp sandbox. Send **PLAN** and it replies with tomorrow's pump minutes and the week's salt flush day, for a sample farm for now:
+
+```
+Tomorrow (Sun 13 Dec): run the pump 8 min per palm.
+Salt flush on Sat 19 Dec: run 41 min that day (32 min extra) to wash salt below the roots.
+Your well water (8.0 dS/m) is salty: this plan protects about 97% of the harvest.
+```
+
+To run it:
+
+1. `pip install -r requirements.txt`, then `python bot.py` (listens on port 5000).
+2. Make port 5000 public with a tunnel such as [ngrok](https://ngrok.com/) (`ngrok http 5000`).
+3. In the Twilio Console, open **Messaging → Try it out → Send a WhatsApp message** and set **When a message comes in** to `https://<your-tunnel-url>/whatsapp` (method POST).
+4. From your phone, send the sandbox's `join <code>` message, then **PLAN**.
+
+To reject requests that don't come from Twilio, set `TWILIO_AUTH_TOKEN` and `PUBLIC_URL` (the full webhook URL) before starting the server.
+
 ## Plan
 
 1. Salinity-aware calculation with tests **(done)**
-2. WhatsApp webhook that replies with tomorrow's plan
+2. WhatsApp webhook that replies with tomorrow's plan **(done, sample farm)**
 3. Setup flow, with farm profiles and salinity readings stored in SQLite
 4. Daily scheduled message for each farm
 5. Voice notes in and out (Arabic, Urdu) and reading the EC meter from a photo
