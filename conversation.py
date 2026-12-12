@@ -72,6 +72,22 @@ def parse_ec(text: str) -> Optional[float]:
     return round(ec, 2) if ec <= 60 else None
 
 
+# Tap buttons (Meta only; Twilio shows the text, which lists the same options).
+# A tapped button arrives as its title, so titles must be words this module already understands.
+LANG_BUTTONS = [("lang_en", "English"), ("lang_ar", "العربية"), ("lang_ur", "اردو")]
+WORKER_LANG_BUTTONS = [("lang_ur", "🇵🇰 اردو"), ("lang_ar", "🇦🇪 العربية")]
+METHOD_BUTTONS = {
+    "en": [("m_flood", "Flood"), ("m_bubbler", "Bubbler"), ("m_drip", "Drip")],
+    "ar": [("m_flood", "غمر"), ("m_bubbler", "نافورات"), ("m_drip", "تنقيط")],
+    "ur": [("m_flood", "کیاری"), ("m_bubbler", "ببلر"), ("m_drip", "ڈرپ")],
+}
+SKIP_BUTTON = {"en": [("skip", "Skip")], "ar": [("skip", "تخطي")], "ur": [("skip", "نہیں")]}
+
+
+def choose_lang() -> list:
+    return [Part(CHOOSE_LANG, buttons=LANG_BUTTONS)]
+
+
 def phone_from_text(text: str) -> Optional[str]:
     """'050 123 4567', '+971501234567' or '00971...' -> 'whatsapp:+971501234567' (UAE default)."""
     digits = re.sub(r"\D", "", text)
@@ -129,15 +145,15 @@ def _route(phone, text, lat, lon, media_type):
     farm = db.get_farm(phone)
     if farm is None:
         db.create_farm(phone)
-        return CHOOSE_LANG
+        return choose_lang()
 
     word = text.lower()
     if word in RESET:
         db.update_farm(phone, step="lang", **{f: None for f in SETUP_FIELDS})
-        return CHOOSE_LANG
+        return choose_lang()
     if word in LANGUAGE:
         db.update_farm(phone, step="lang")
-        return CHOOSE_LANG
+        return choose_lang()
     if farm["step"] != "done":
         return _setup(farm, text, word, lat, lon)
     return _command(farm, text, word)
@@ -148,7 +164,8 @@ def _worker(worker: dict, text: str):
     if not lang:
         lang = lang_from_text(text)
         if not lang:
-            return [Part(LANG_FLAGS_TEXT)] + [voice(say(l, "lang_prompt"), l) for l in WORKER_LANG_PROMPT_LANGS]
+            return ([Part(LANG_FLAGS_TEXT, buttons=WORKER_LANG_BUTTONS)]
+                    + [voice(say(l, "lang_prompt"), l) for l in WORKER_LANG_PROMPT_LANGS])
         db.set_worker_lang(phone, lang)
         return [voice(say(lang, "welcome_worker"), lang)] + _worker_plan(worker, lang)
 
@@ -171,7 +188,7 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
     if step == "lang":
         chosen = LANG_CHOICES.get(word)
         if not chosen:
-            return CHOOSE_LANG
+            return choose_lang()
         complete = all(farm[f] is not None for f in SETUP_FIELDS)
         db.update_farm(phone, lang=chosen, step="done" if complete else "location")
         return t(chosen, "help") if complete else t(chosen, "ask_location")
@@ -191,12 +208,12 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
         if n is None or not 1 <= n <= 100000:
             return t(lang, "bad_number")
         db.update_farm(phone, palms=int(n), step="method")
-        return t(lang, "ask_method")
+        return [Part(t(lang, "ask_method"), buttons=METHOD_BUTTONS[lang])]
 
     if step == "method":
         method = METHOD_CHOICES.get(word)
         if not method:
-            return t(lang, "ask_method")
+            return [Part(t(lang, "ask_method"), buttons=METHOD_BUTTONS[lang])]
         db.update_farm(phone, method=method, step="bucket")
         return t(lang, "ask_bucket")
 
@@ -212,7 +229,7 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
         if minutes is None or not 1 <= minutes <= 1440:
             return t(lang, "bad_number")
         db.update_farm(phone, usual_minutes_per_day=minutes, step="ec")
-        return t(lang, "ask_ec")
+        return [Part(t(lang, "ask_ec"), buttons=SKIP_BUTTON[lang])]
 
     if step == "ec":
         if word in SKIP:
@@ -221,7 +238,7 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
         else:
             ec = parse_ec(text)
             if ec is None:
-                return t(lang, "ask_ec")
+                return [Part(t(lang, "ask_ec"), buttons=SKIP_BUTTON[lang])]
             db.add_ec(phone, ec)
             db.update_farm(phone, step="done")
             ec_line = t(lang, "ec_saved", ec=ec)
@@ -230,7 +247,7 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
 
     # Unknown step (e.g. old data): start again
     db.update_farm(phone, step="lang")
-    return CHOOSE_LANG
+    return choose_lang()
 
 
 def _command(farm: dict, text: str, word: str):

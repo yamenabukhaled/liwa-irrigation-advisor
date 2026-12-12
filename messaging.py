@@ -1,8 +1,11 @@
-"""Send a WhatsApp message through the Twilio REST API (no extra packages)."""
+"""
+Send WhatsApp messages through Twilio or Meta's WhatsApp Cloud API.
+WHATSAPP_PROVIDER=meta|twilio (default twilio) picks which one; both need no extra packages.
+"""
 
 import base64
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 from urllib.error import HTTPError, URLError
@@ -17,6 +20,11 @@ class Part:
     """One WhatsApp message: text, a media file (picture or voice), or both (picture + caption)."""
     text: str = ""
     media: Optional[Path] = None
+    buttons: list = field(default_factory=list)   # [(id, title)]: tap buttons (Meta only)
+
+
+def provider() -> str:
+    return (config.get("WHATSAPP_PROVIDER", "twilio") or "twilio").lower()
 
 
 def send_whatsapp(to: str, body: str, media_url: Optional[str] = None) -> str:
@@ -50,8 +58,11 @@ def send_whatsapp(to: str, body: str, media_url: Optional[str] = None) -> str:
 
 
 def send_parts(to: str, parts: list) -> str:
-    """Send each part as its own WhatsApp message. Media needs a public URL (PUBLIC_URL)."""
-    import media  # local import: media pulls in Pillow
+    """Send each part as its own WhatsApp message, through the configured provider."""
+    if provider() == "meta":
+        import meta
+        return meta.send_parts(to, parts)
+    import media  # local import: media pulls in Pillow   (Twilio: media needs PUBLIC_URL)
     statuses = []
     for part in parts:
         url = media.public_url(part.media)

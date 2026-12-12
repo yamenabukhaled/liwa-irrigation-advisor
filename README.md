@@ -72,11 +72,11 @@ Then the owner adds each worker, optionally with their language: `WORKER 050 123
 ### What a worker gets
 
 1. The worker sends anything (a 👋 is enough).
-2. If the owner didn't set their language, they get two short voice notes, *"for Urdu send the Pakistani flag"* and *"for Arabic send the UAE flag"*, and reply with a flag.
+2. If the owner didn't set their language, they get two short voice notes, *"for Urdu send the Pakistani flag"* and *"for Arabic send the UAE flag"*, and tap the 🇵🇰 or 🇦🇪 button (or send the flag).
 3. **Every evening at 6 pm** (UAE time) they get:
    - a **picture card** with only numbers and icons, so it works in any language: tomorrow's pump minutes in large type, and the week ahead with the Saturday salt flush in blue
    - a **voice note** (Pakistani Urdu or Emirati Arabic voice): *"Tomorrow, Sunday, run the pump for 8 minutes for each palm. On Saturday, wash out the salt: run the pump for 41 minutes. After watering, send a thumbs up."*
-4. They reply 👍 after watering and hear "thank you". Any other message, including a voice note, gets tomorrow's plan again.
+4. They tap 👍 after watering and hear "thank you". Any other message, including a voice note, gets tomorrow's plan again.
 
 The owner gets the same picture and voice note, plus the plan as text:
 
@@ -111,8 +111,9 @@ Arabic and Urdu digits are understood, and EC readings in µS/cm are converted a
 | [`texts.py`](texts.py) | Every message and voice script in English, Arabic and Urdu |
 | [`media.py`](media.py) | Voice notes (edge-tts) and number-only picture cards (Pillow) |
 | [`db.py`](db.py) | SQLite: farms, workers, salinity readings, message log, evening sends |
-| [`scheduler.py`](scheduler.py) + [`messaging.py`](messaging.py) | The 6 pm message through the Twilio API |
-| [`bot.py`](bot.py) | Flask webhook for Twilio |
+| [`scheduler.py`](scheduler.py) + [`messaging.py`](messaging.py) | The 6 pm message, sent through Meta or Twilio |
+| [`bot.py`](bot.py) | Flask webhooks for Meta (`/meta`) and Twilio (`/whatsapp`) |
+| [`meta.py`](meta.py) | Meta WhatsApp Cloud API: send text, pictures, voice notes and buttons; read incoming messages |
 | [`manage.py`](manage.py) | Team tools: chat in the terminal, send now, report |
 
 ### Try it without WhatsApp
@@ -127,12 +128,23 @@ python -m unittest -v        # all tests, no internet needed
 
 ### Connect it to WhatsApp
 
-1. Copy `.env.example` to `.env` and fill in your Twilio Account SID, Auth Token, sandbox number and webhook address.
-2. Run `python bot.py` (port 5000) and make it public with a tunnel such as [ngrok](https://ngrok.com/): `ngrok http 5000`.
-3. In the Twilio WhatsApp sandbox settings, set **When a message comes in** to `https://<your-tunnel>/whatsapp` (POST).
-4. From your phone, send the sandbox's `join <code>` message, then **hi**.
+The bot works with **Meta's WhatsApp Cloud API** (free test number, tap buttons) or the **Twilio** sandbox. `WHATSAPP_PROVIDER` in `.env` chooses which.
 
-WhatsApp only delivers the evening message if the person has messaged the bot in the last 24 hours, which is one reason every message asks for a 👍. Pictures and voice notes are served from `/media` on the same public address.
+**Meta (default)**
+
+1. In [Meta for Developers](https://developers.facebook.com/apps), create an app with the **"Connect with customers through WhatsApp"** use case. Under **WhatsApp → API Setup**, generate an access token and add each tester's phone number as a recipient (the test number allows up to 5).
+2. Copy `.env.example` to `.env` and fill in `META_ACCESS_TOKEN`, `META_PHONE_NUMBER_ID`, a random `META_VERIFY_TOKEN`, and (recommended) `META_APP_SECRET`.
+3. Run `python bot.py` (port 5000) and make it public with a tunnel such as [ngrok](https://ngrok.com/): `ngrok http 5000`.
+4. Under **WhatsApp → Configuration**, set the callback URL to `https://<your-tunnel>/meta`, paste the same verify token, click **Verify and save**, then subscribe to the **messages** field.
+5. Send **hi** to the test number from WhatsApp.
+
+With Meta, people tap buttons instead of typing: language, irrigation method, "skip", and a **👍** under every plan. Pictures and voice notes are uploaded to Meta, so no public media address is needed.
+
+**Twilio**
+
+Set `WHATSAPP_PROVIDER=twilio` and the `TWILIO_*` and `PUBLIC_URL` values. In the sandbox settings, set **When a message comes in** to `https://<your-tunnel>/whatsapp` (POST), then send the sandbox's `join <code>` message from your phone.
+
+Either way, WhatsApp only delivers the evening message if the person has messaged the bot in the last 24 hours, which is one reason every message asks for a 👍.
 
 ## Plan
 

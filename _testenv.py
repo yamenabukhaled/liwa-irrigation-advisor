@@ -23,7 +23,7 @@ class EnvTestCase(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(tmp.cleanup)
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith("TWILIO_") and k not in {"PUBLIC_URL", "MEDIA_BASE_URL", "DAILY_SEND_HOUR"}}
+               if not k.startswith("TWILIO_") and k not in {"PUBLIC_URL", "MEDIA_BASE_URL", "DAILY_SEND_HOUR", "WHATSAPP_PROVIDER"} and not k.startswith("META_")}
         env["DB_PATH"] = os.path.join(tmp.name, "test.db")
         env["MEDIA_DIR"] = os.path.join(tmp.name, "media")
         patcher = mock.patch.dict(os.environ, env, clear=True)

@@ -1,11 +1,14 @@
 """
-WhatsApp bot (Twilio webhook): setup chat, commands, workers, and the 6 pm evening message.
+WhatsApp bot: setup chat, commands, workers, and the 6 pm evening message.
 Replies can be several messages: a picture card with a caption, then a voice note.
 
 Run:   py bot.py          (listens on http://localhost:5000)
-Twilio sandbox "When a message comes in" -> https://<public-url>/whatsapp  (POST)
+Meta (WHATSAPP_PROVIDER=meta):  webhook callback URL  https://<public-url>/meta
+Twilio sandbox:                 "When a message comes in" -> https://<public-url>/whatsapp  (POST)
 
 Settings come from .env (see .env.example):
+  WHATSAPP_PROVIDER  meta | twilio
+  META_*             see meta.py
   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM   needed to send the evening message
   PUBLIC_URL        full webhook URL; with the auth token set, requests not signed by Twilio get 403.
                     Also used to build /media links for pictures and voice notes.
@@ -16,6 +19,9 @@ Settings come from .env (see .env.example):
 import base64
 import hashlib
 import hmac
+import queue
+import threading
+from collections import deque
 from xml.sax.saxutils import escape
 
 from flask import Flask, Response, abort, request, send_from_directory
@@ -23,6 +29,8 @@ from flask import Flask, Response, abort, request, send_from_directory
 import config
 import conversation
 import media
+import messaging
+import meta
 import scheduler
 
 app = Flask(__name__)
@@ -88,7 +96,63 @@ def whatsapp():
     return twiml(reply)
 
 
+# --- Meta WhatsApp Cloud API ------------------------------------------------------
+# Meta wants a fast 200; replies are sent afterwards through the API, one message at a time
+# (in order, so quick setup answers from the same person aren't mixed up).
+
+_inbox = queue.Queue()
+_seen_ids = deque(maxlen=500)     # Meta may deliver the same message twice
+
+
+def process_meta_message(item: dict) -> str:
+    parts = conversation.handle(item["phone"], item["body"], lat=item["lat"], lon=item["lon"],
+                                media_type=item["media_type"])
+    return messaging.send_parts(item["phone"], parts)
+
+
+def _meta_worker() -> None:
+    while True:
+        item = _inbox.get()
+        try:
+            status = process_meta_message(item)
+            if status.startswith("error"):
+                print(f"reply to {item['phone']} failed: {status}")
+        except Exception as e:
+            print(f"processing message from {item['phone']} failed: {e}")
+
+
+def start_meta_worker() -> threading.Thread:
+    thread = threading.Thread(target=_meta_worker, daemon=True, name="meta-replies")
+    thread.start()
+    return thread
+
+
+@app.get("/meta")
+def meta_verify():
+    """Meta calls this once when you save the webhook, to check the verify token."""
+    token = config.get("META_VERIFY_TOKEN")
+    if (request.args.get("hub.mode") == "subscribe" and token
+            and request.args.get("hub.verify_token") == token):
+        return request.args.get("hub.challenge", "")
+    abort(403)
+
+
+@app.post("/meta")
+def meta_webhook():
+    raw = request.get_data()
+    if not meta.valid_signature(raw, request.headers.get("X-Hub-Signature-256")):
+        abort(403)
+    for item in meta.parse_webhook(request.get_json(silent=True) or {}):
+        if item["id"] in _seen_ids:
+            continue
+        _seen_ids.append(item["id"])
+        _inbox.put(item)
+    return "ok"
+
+
 if __name__ == "__main__":
+    start_meta_worker()
+    print(f"WhatsApp provider: {messaging.provider()}")
     scheduler.start()
     media.warm_up()
     print(f"Evening messages go out from {scheduler.send_hour()}:00 UAE time.")

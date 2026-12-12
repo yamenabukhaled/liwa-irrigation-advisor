@@ -130,7 +130,9 @@ def plan_parts(row: dict, forecast: list, lang: str = None) -> list:
         return [Part(text), Part(media=media.speak(say(lang, "too_salty"), lang))]
     if a is None:
         return [Part(text), Part(media=media.speak(say(lang, "no_forecast"), lang))]
-    return [Part(text, media.card(a)), Part(media=media.speak(spoken_script(a, lang), lang))]
+    # The 👍 button sits under the picture (Meta); tapping it sends '👍' back
+    return [Part(text, media.card(a), buttons=[("done", "👍")]),
+            Part(media=media.speak(spoken_script(a, lang), lang))]
 
 
 def savings_text(row: dict, forecast: list) -> str:
