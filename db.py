@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS farms (
     usual_minutes_per_day REAL,
     well_ec REAL,
     ec_is_default INTEGER NOT NULL DEFAULT 0,
+    flow_is_default INTEGER NOT NULL DEFAULT 0,  -- 1 = no bucket test yet, typical flow used
     created_at TEXT DEFAULT (datetime('now', '+4 hours')),
     updated_at TEXT DEFAULT (datetime('now', '+4 hours'))
 );
@@ -40,13 +41,16 @@ CREATE TABLE IF NOT EXISTS daily_sends (
 """
 
 FARM_FIELDS = {"lang", "step", "lat", "lon", "palms", "method", "pump_l_per_min",
-               "usual_minutes_per_day", "well_ec", "ec_is_default"}
+               "usual_minutes_per_day", "well_ec", "ec_is_default", "flow_is_default"}
 
 
 def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(config.get("DB_PATH", str(config.ROOT / "farms.db")))
     conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
+    # Databases made before the optional bucket test lack this column
+    if "flow_is_default" not in {r[1] for r in conn.execute("PRAGMA table_info(farms)")}:
+        conn.execute("ALTER TABLE farms ADD COLUMN flow_is_default INTEGER NOT NULL DEFAULT 0")
     return conn
 
 

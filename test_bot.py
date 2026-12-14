@@ -28,7 +28,7 @@ class Webhook(EnvTestCase):
     def test_first_message_asks_language(self, _):
         r = self.send("hi")
         self.assertEqual(r.status_code, 200)
-        self.assertIn("<Response><Message><Body>Welcome", r.get_data(as_text=True))
+        self.assertIn("<Response><Message><Body>Choose your language", r.get_data(as_text=True))
 
     def test_location_pin_fields(self, _):
         self.send("hi")

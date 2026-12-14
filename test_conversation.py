@@ -30,10 +30,10 @@ class SetupFlow(EnvTestCase):
 
     def test_full_setup_english(self, _):
         self.assertIn("Choose your language", self.say("hello"))
-        self.assertIn("farm location", self.say("1"))
+        self.assertIn("Where is your farm", self.say("1"))
         self.assertIn("How many palm", self.say("", lat=23.13, lon=53.77))
         self.assertIn("How do you water", self.say("200"))
-        self.assertIn("Bucket test", self.say("2"))
+        self.assertIn("bucket test", self.say("2"))
         self.assertIn("usually run", self.say("30"))
         self.assertIn("EC (salt) meter", self.say("20"))
         reply = self.say("8")

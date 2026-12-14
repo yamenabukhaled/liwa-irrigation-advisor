@@ -98,6 +98,8 @@ def advice_text(row: dict, forecast: list, lang: str = None) -> str:
                            total=minutes(_mins(a["flush_total_min"]), lang)))
     if a["yield_pct"] < farm.target_yield_pct:
         lines.append(t(lang, "salty", ec=farm.well_ec, y=round(a["yield_pct"])))
+    if row.get("flow_is_default"):
+        lines.append(t(lang, "flow_estimate"))
     lines.append(t(lang, "ask_done"))
     return "\n".join(lines)
 

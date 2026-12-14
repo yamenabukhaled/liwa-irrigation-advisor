@@ -195,3 +195,47 @@ class Buttons(EnvTestCase):
         self.assertEqual([t for _, t in prompt[0].buttons], ["🇵🇰 اردو", "🇦🇪 العربية"])
         reply = c.handle("whatsapp:+971501234567", "🇦🇪 العربية")   # tapped
         self.assertTrue(any(p.media and p.media.suffix == ".png" for p in reply))
+
+
+@mock.patch("irrigation.fetch_et0", return_value=FORECAST)
+class OptionalBucketTest(EnvTestCase):
+    def setup_until_bucket(self):
+        for text, kw in [("hi", {}), ("English", {}), ("", {"lat": 23.13, "lon": 53.77}),
+                         ("200", {}), ("Bubbler", {})]:
+            reply = c.handle(PHONE, text, **kw)
+        return reply[0]
+
+    def test_dont_know_uses_typical_flow_and_says_so(self, _):
+        self.assertEqual(self.setup_until_bucket().buttons, [("dont_know", "Don't know")])
+        self.assertIn("typical flow for bubblers", c.handle(PHONE, "Don't know")[0].text)
+        c.handle(PHONE, "30")
+        plan = c.handle(PHONE, "Skip")
+        farm = c.db.get_farm(PHONE)
+        self.assertEqual((farm["pump_l_per_min"], farm["flow_is_default"]), (c.TYPICAL_FLOW["bubbler"], 1))
+        self.assertIn("estimates until you do the bucket test", plan[1].text)
+
+    def test_bucket_command_replaces_estimate(self, _):
+        self.setup_until_bucket()
+        for text in ("Don't know", "30", "Skip"):
+            c.handle(PHONE, text)
+        reply = c.handle(PHONE, "bucket 40")
+        self.assertIn("15.0 liters per minute", reply[0].text)
+        self.assertNotIn("estimates", reply[1].text)
+        self.assertEqual(c.db.get_farm(PHONE)["flow_is_default"], 0)
+
+    def test_arabic_bucket_command(self, _):
+        self.setup_until_bucket()
+        for text in ("Don't know", "30", "Skip", "language", "العربية"):
+            c.handle(PHONE, text)
+        self.assertIn("تم حفظ اختبار الدلو", c.handle(PHONE, "دلو ٤٠")[0].text)
+
+    def test_old_database_gets_new_column(self, _):
+        import sqlite3
+        conn = sqlite3.connect(os.environ["DB_PATH"])
+        conn.executescript("DROP TABLE IF EXISTS farms; CREATE TABLE farms (phone TEXT PRIMARY KEY, lang TEXT, step TEXT, "
+                           "lat REAL, lon REAL, palms INTEGER, method TEXT, pump_l_per_min REAL, "
+                           "usual_minutes_per_day REAL, well_ec REAL, ec_is_default INTEGER NOT NULL DEFAULT 0, "
+                           "created_at TEXT, updated_at TEXT)")
+        conn.close()
+        c.db.create_farm(PHONE)
+        self.assertEqual(c.db.get_farm(PHONE)["flow_is_default"], 0)

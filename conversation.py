@@ -3,6 +3,7 @@ WhatsApp conversation.
 
 Farm owner (can read): one-time setup questions, then commands, and adds workers by number.
   Setup order: language -> location -> palms -> method -> bucket test -> usual minutes -> EC.
+  The bucket test and EC can be skipped; typical values are used until the owner sends them.
 Farm worker (may not read): never types. Picks a language by sending a flag, gets a picture
   card + voice note, replies 👍 after watering. Any other message just gets tomorrow's plan.
 The current step is stored per phone number, so the chat survives server restarts.
@@ -15,7 +16,7 @@ import advice
 import db
 import media
 from messaging import Part
-from texts import CHOOSE_LANG, LANG_FLAGS_TEXT, WORKER_LANG_PROMPT_LANGS, say, t
+from texts import CHOOSE_LANG, LANG_FLAGS_TEXT, METHOD_NAMES, WORKER_LANG_PROMPT_LANGS, say, t
 
 # Arabic-Indic and Persian/Urdu digits -> 0-9, Arabic decimal comma -> '.'
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
@@ -34,6 +35,8 @@ DONE = {"done", "تم", "خلاص", "ہو گیا", "ہوگیا"}
 RESET = {"reset"}
 LANGUAGE = {"language", "lang", "لغة", "زبان"}
 SKIP = {"skip", "no", "تخطي", "لا", "نہیں"}
+DONT_KNOW = SKIP | {"don't know", "dont know", "لا أعرف", "لا اعرف", "معلوم نہیں"}
+BUCKET_PREFIXES = ("bucket", "دلو", "بالٹی")
 EC_PREFIXES = ("ec", "ملوحة", "نمک")
 WORKER_ADD = ("worker", "عامل", "ورکر")
 WORKER_LIST = {"workers", "العمال", "ورکرز"}
@@ -46,6 +49,8 @@ FLAG_LANGS.update({f: "ar" for f in ("🇦🇪", "🇸🇦", "🇪🇬", "🇸�
                                        "🇰🇼", "🇧🇭", "🇱🇧", "🇲🇦", "🇹🇳", "🇩🇿", "🇮🇶", "🇵🇸")})
 
 BUCKET_LITERS = 10
+# ASSUMPTION: flow reaching one palm (L/min) for each method, used until the bucket test is done
+TYPICAL_FLOW = {"flood": 20.0, "bubbler": 10.0, "drip": 1.0}
 SETUP_FIELDS = ("lat", "lon", "palms", "method", "pump_l_per_min", "usual_minutes_per_day", "well_ec")
 
 
@@ -82,10 +87,24 @@ METHOD_BUTTONS = {
     "ur": [("m_flood", "کیاری"), ("m_bubbler", "ببلر"), ("m_drip", "ڈرپ")],
 }
 SKIP_BUTTON = {"en": [("skip", "Skip")], "ar": [("skip", "تخطي")], "ur": [("skip", "نہیں")]}
+DONT_KNOW_BUTTON = {"en": [("dont_know", "Don't know")], "ar": [("dont_know", "لا أعرف")],
+                    "ur": [("dont_know", "معلوم نہیں")]}
 
 
 def choose_lang() -> list:
     return [Part(CHOOSE_LANG, buttons=LANG_BUTTONS)]
+
+
+def ask_bucket(lang: str) -> list:
+    return [Part(t(lang, "ask_bucket"), buttons=DONT_KNOW_BUTTON[lang])]
+
+
+def bucket_flow(text: str) -> Optional[float]:
+    """Seconds to fill the bucket -> liters per minute reaching one palm."""
+    seconds = first_number(text)
+    if seconds is None or not 1 <= seconds <= 3600:
+        return None
+    return BUCKET_LITERS * 60 / seconds
 
 
 def phone_from_text(text: str) -> Optional[str]:
@@ -149,7 +168,7 @@ def _route(phone, text, lat, lon, media_type):
 
     word = text.lower()
     if word in RESET:
-        db.update_farm(phone, step="lang", **{f: None for f in SETUP_FIELDS})
+        db.update_farm(phone, step="lang", flow_is_default=0, **{f: None for f in SETUP_FIELDS})
         return choose_lang()
     if word in LANGUAGE:
         db.update_farm(phone, step="lang")
@@ -215,13 +234,17 @@ def _setup(farm: dict, text: str, word: str, lat, lon) -> str:
         if not method:
             return [Part(t(lang, "ask_method"), buttons=METHOD_BUTTONS[lang])]
         db.update_farm(phone, method=method, step="bucket")
-        return t(lang, "ask_bucket")
+        return ask_bucket(lang)
 
     if step == "bucket":
-        seconds = first_number(text)
-        if seconds is None or not 1 <= seconds <= 3600:
-            return t(lang, "bad_number")
-        db.update_farm(phone, pump_l_per_min=BUCKET_LITERS * 60 / seconds, step="usual")
+        if word in DONT_KNOW:
+            db.update_farm(phone, pump_l_per_min=TYPICAL_FLOW[farm["method"]], flow_is_default=1,
+                           step="usual")
+            return t(lang, "flow_default", method=METHOD_NAMES[lang][farm["method"]]) + "\n\n" + t(lang, "ask_usual")
+        flow = bucket_flow(text)
+        if flow is None:
+            return ask_bucket(lang)
+        db.update_farm(phone, pump_l_per_min=flow, flow_is_default=0, step="usual")
         return t(lang, "ask_usual")
 
     if step == "usual":
@@ -260,6 +283,12 @@ def _command(farm: dict, text: str, word: str):
             return t(lang, "bad_number")
         db.add_ec(phone, ec)
         return [Part(t(lang, "ec_saved", ec=ec))] + _plan(db.get_farm(phone))
+    if word.startswith(BUCKET_PREFIXES):
+        flow = bucket_flow(text)
+        if flow is None:
+            return t(lang, "bad_number")
+        db.update_farm(phone, pump_l_per_min=flow, flow_is_default=0)
+        return [Part(t(lang, "flow_saved", flow=round(flow, 1)))] + _plan(db.get_farm(phone))
     if word.startswith(WORKER_ADD) and not word.startswith(tuple(WORKER_LIST)):
         return _add_worker(farm, text)
     if word in WORKER_LIST:
