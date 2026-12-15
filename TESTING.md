@@ -12,31 +12,39 @@ A test takes about 10 minutes and needs only WhatsApp or Telegram. The chat is t
 
 1. Add the tester's phone number in Meta: **WhatsApp → API Setup → To → Manage phone number list**. They receive a code on WhatsApp and read it back to you.
 2. Start the bot (`py bot.py`) and the tunnel (`ngrok http 5000 --url=...`) and keep both running.
-3. Give the tester one farm card below.
+3. Give the tester one of the two farms below.
 
-## Farm cards
+## The two test farms
 
 Send the answers in this order. Tap a button whenever one appears.
 
-| | Farm A | Farm B | Farm C | Farm D |
-|---|---|---|---|---|
-| Story | Small family farm, flood irrigation | Bubbler farm with brackish well | Large drip farm, bucket test not done yet | Farm with a very salty well |
-| Location (move the map pin there) | Mezaira'a, 23.14, 53.79 | West Liwa, 23.07, 53.45 | East Liwa, 23.02, 54.12 | Central Liwa, 23.12, 53.65 |
-| Palm trees | 120 | 300 | 500 | 200 |
-| Watering method | Flood | Bubbler | Drip | Bubbler |
-| Bucket test (seconds) | 30 | 60 | tap **Don't know** | 45 |
-| Usual pump minutes a day | 30 | 40 | 180 | 50 |
-| Salt meter (EC) | 4.5 | 9 | tap **Skip** | 16 |
-| What it shows | Water saved by not over-watering | Weekly salt flush | Advice still works without the bucket test | Salt warning and a longer flush |
+| | Farm 1: very salty well | Farm 2: flood irrigation |
+|---|---|---|
+| Tested by | Mathematics professor | Civil engineer |
+| Location | Central Liwa, `23.12, 53.65` | Near Mezaira'a, Liwa, `23.14, 53.79` |
+| Palm trees | 200 | 120 |
+| Watering method | Bubbler | Flood |
+| Bucket test (seconds) | 45 | 30 |
+| Usual pump minutes a day | 50 | 30 |
+| Salt meter (EC, dS/m) | 16 | 4.5 |
+| What it shows | Salt warning and a long weekly salt flush | Water saved by not over-watering |
+
+**What the bot advises for these farms** (forecast of 15 December 2026):
+
+| | Farm 1 | Farm 2 |
+|---|---|---|
+| Pump time tomorrow | 11 min (usual: 50) | 17 min (usual: 30) |
+| Salt flush on Saturday | 68 min | Not needed at EC 4.5; 39 min if the well rises to EC 9 |
+| Water saved this week | 58% | 32% |
 
 Testers who read Arabic or Urdu should pick that language at the start; the farm values stay the same.
 
 ## The test (tester)
 
 1. Send **hi** to **+1 555 634 3458** on WhatsApp, or open our Telegram bot and tap **Start**. Choose a language.
-2. Answer the setup questions with your farm card. To send the location: 📎 → Location, move the map to the coordinates (or type them, e.g. `23.14, 53.79`).
+2. Answer the setup questions with your farm's values. To send the location: 📎 → Location, move the map to the coordinates (or type them).
 3. Look at the picture, read the message and play the voice note. Tap **👍**.
-4. Try a few commands: **SAVED** (water saved this week), **EC 12** (a new salt reading), **PLAN** (tomorrow again). For Farm C, also send **BUCKET 40** and see the "estimate" note disappear.
+4. Try a few commands: **SAVED** (water saved this week), **EC 9** (a new salt reading: on Farm 2 this adds a salt flush), **PLAN** (tomorrow again).
 5. **Worker side** (WhatsApp only, optional, best with a second person): the owner sends `WORKER` and the second person's number. That person sends 👋, taps the 🇵🇰 or 🇦🇪 button, and listens to the voice notes without reading anything.
 
 ## Questions to ask afterwards
@@ -52,6 +60,7 @@ Testers who read Arabic or Urdu should pick that language at the start; the farm
 | | Tester 1 | Tester 2 |
 |---|---|---|
 | Role (no names) | Mathematics professor | Civil engineer |
+| Farm | Farm 1 (very salty well) | Farm 2 (flood irrigation) |
 | What they tried | The first WhatsApp version, then the improved version on Telegram (15 December 2026) | The improved version on Telegram, including the Arabic voice note (15 December 2026) |
 | What they said | First version: the chat felt clumsy and the picture card looked rough. A farmer who can't take a reading should be able to say "don't know" and use a typical value. Improved version: nice, intuitive and very accessible, with no further changes to suggest. | Also found it intuitive and accessible. The Arabic voice note is not good enough yet: the pronunciation needs work. The Urdu voice should be reviewed too, as it may have the same problem. |
 | What we changed or will change | Done: simpler questions, a "Don't know" button that uses a typical value, and a redrawn picture card. | Next: improve the Arabic pronunciation, and have native speakers review the Arabic and Urdu voice notes. |

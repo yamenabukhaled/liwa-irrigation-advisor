@@ -129,7 +129,7 @@ python -m unittest -v        # all tests, no internet needed
 
 ### Testing
 
-[TESTING.md](TESTING.md) is the guide for testers: four simulated farms at real Liwa locations, the steps, the questions we ask afterwards, and a results table.
+[TESTING.md](TESTING.md) is the guide for testers: two simulated farms at real Liwa locations, the steps, the questions we ask afterwards, and a results table.
 
 ### Connect it to WhatsApp
 
