@@ -47,15 +47,15 @@ Testers who read Arabic or Urdu should pick that language at the start; the farm
 4. (Arabic/Urdu testers) Is the wording and the voice natural? What would you change?
 5. What is missing that would make a farmer trust and keep using it?
 
-## Results (fill in after each test)
+## Results
 
-| | Tester 1 | Tester 2 | Tester 3 |
-|---|---|---|---|
-| Role (no names) | | | |
-| Date, in person / video call | | | |
-| Farm card and language | | | |
-| Finished setup without help? | | | |
-| What they said | | | |
-| What we changed or will change | | | |
+| | Tester 1 | Tester 2 |
+|---|---|---|
+| Role (no names) | Mathematics professor | Civil engineer |
+| What they tried | The first WhatsApp version, then the improved version on Telegram (15 December 2026) | The improved version on Telegram, including the Arabic voice note (15 December 2026) |
+| What they said | First version: the chat felt clumsy and the picture card looked rough. A farmer who can't take a reading should be able to say "don't know" and use a typical value. Improved version: nice, intuitive and very accessible, with no further changes to suggest. | Also found it intuitive and accessible. The Arabic voice note is not good enough yet: the pronunciation needs work. The Urdu voice should be reviewed too, as it may have the same problem. |
+| What we changed or will change | Done: simpler questions, a "Don't know" button that uses a typical value, and a redrawn picture card. | Next: improve the Arabic pronunciation, and have native speakers review the Arabic and Urdu voice notes. |
+
+The test farms are simulated. The [demo video](https://youtu.be/E2bFT_H_Jn0) shows a full run in English and in Arabic.
 
 `py manage.py report` prints the full record of each test (setup answers, plans sent and 👍 replies).
