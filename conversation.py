@@ -55,7 +55,7 @@ SETUP_FIELDS = ("lat", "lon", "palms", "method", "pump_l_per_min", "usual_minute
 
 
 def normalize(text: str) -> str:
-    return " ".join((text or "").translate(_DIGITS).split())
+    return " ".join((text or "").translate(_DIGITS).replace("٬", "").split())
 
 
 def numbers(text: str) -> list:
@@ -63,6 +63,9 @@ def numbers(text: str) -> list:
 
 
 def first_number(text: str) -> Optional[float]:
+    """One value, so a comma inside it is a decimal point (4,5) or a thousands mark (1,200)."""
+    text = re.sub(r"(?<=\d)[,،](?=\d{3}(?!\d))", "", text)
+    text = re.sub(r"(?<=\d)[,،](?=\d)", ".", text)
     found = numbers(text)
     return found[0] if found else None
 
@@ -77,7 +80,7 @@ def parse_ec(text: str) -> Optional[float]:
     return round(ec, 2) if ec <= 60 else None
 
 
-# Tap buttons (Meta only; Twilio shows the text, which lists the same options).
+# Tap buttons (Meta and Telegram; Twilio shows the text, which lists the same options).
 # A tapped button arrives as its title, so titles must be words this module already understands.
 LANG_BUTTONS = [("lang_en", "English"), ("lang_ar", "العربية"), ("lang_ur", "اردو")]
 WORKER_LANG_BUTTONS = [("lang_ur", "🇵🇰 اردو"), ("lang_ar", "🇦🇪 العربية")]
@@ -314,6 +317,8 @@ def _command(farm: dict, text: str, word: str):
 
 def _add_worker(farm: dict, text: str) -> str:
     lang = farm["lang"]
+    if farm["phone"].startswith("telegram:"):   # Telegram has no phone numbers to add people by
+        return t(lang, "workers_whatsapp_only")
     worker_phone = phone_from_text(text)
     if not worker_phone or worker_phone == farm["phone"]:
         return t(lang, "bad_phone")

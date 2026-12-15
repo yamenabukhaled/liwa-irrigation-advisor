@@ -33,6 +33,7 @@ TEXTS = {
         "no_forecast": "Sorry, there is no weather forecast for tomorrow yet. Please try again later.",
         "weather_down": "Sorry, the weather service is not reachable right now. Please try again soon.",
         "too_salty": "Your well water ({ec} dS/m) is too salty for date palms, even with extra flushing. Please ask an agricultural advisor about a less salty water source or blending.",
+        "workers_whatsapp_only": "Adding workers only works on WhatsApp for now.",
         "unknown": "Sorry, I didn't understand. Send HELP to see the options.",
     },
     "ar": {
@@ -60,6 +61,7 @@ TEXTS = {
         "no_forecast": "عذراً، لا تتوفر توقعات الطقس لغدٍ بعد. حاول لاحقاً.",
         "weather_down": "عذراً، خدمة الطقس غير متاحة الآن. حاول بعد قليل.",
         "too_salty": "ماء البئر ({ec} dS/m) مالح جداً للنخيل حتى مع الغسيل الإضافي. يُرجى استشارة مرشد زراعي حول مصدر ماء أقل ملوحة أو خلط المياه.",
+        "workers_whatsapp_only": "إضافة العمال متاحة على واتساب فقط حالياً.",
         "unknown": "عذراً، لم أفهم. أرسل «مساعدة» لعرض الخيارات.",
     },
     "ur": {
@@ -87,6 +89,7 @@ TEXTS = {
         "no_forecast": "معذرت، کل کے موسم کی پیشگوئی ابھی دستیاب نہیں۔ بعد میں کوشش کریں۔",
         "weather_down": "معذرت، موسم کی سروس ابھی دستیاب نہیں۔ تھوڑی دیر بعد کوشش کریں۔",
         "too_salty": "کنویں کا پانی ({ec} dS/m) کھجور کے لیے بہت نمکین ہے، زیادہ دھلائی کے ساتھ بھی۔ کم نمکین پانی یا پانی ملانے کے بارے میں زرعی ماہر سے مشورہ کریں۔",
+        "workers_whatsapp_only": "مزدور شامل کرنا ابھی صرف واٹس ایپ پر ممکن ہے۔",
         "unknown": "معذرت، سمجھ نہیں آیا۔ آپشنز کے لیے «مدد» بھیجیں۔",
     },
 }

@@ -12,6 +12,7 @@ Settings come from .env (see .env.example):
   TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_WHATSAPP_FROM   needed to send the evening message
   PUBLIC_URL        full webhook URL; with the auth token set, requests not signed by Twilio get 403.
                     Also used to build /media links for pictures and voice notes.
+  TELEGRAM_BOT_TOKEN  also answer on Telegram (see telegram.py); needs no public URL
   DAILY_SEND_HOUR   default 18 (UAE time)
   PORT              default 5000
 """
@@ -32,6 +33,7 @@ import media
 import messaging
 import meta
 import scheduler
+import telegram
 
 app = Flask(__name__)
 
@@ -142,7 +144,10 @@ def meta_webhook():
     raw = request.get_data()
     if not meta.valid_signature(raw, request.headers.get("X-Hub-Signature-256")):
         abort(403)
-    for item in meta.parse_webhook(request.get_json(silent=True) or {}):
+    payload = request.get_json(silent=True) or {}
+    for line in meta.delivery_statuses(payload):
+        print(line)
+    for item in meta.parse_webhook(payload):
         if item["id"] in _seen_ids:
             continue
         _seen_ids.append(item["id"])
@@ -153,6 +158,7 @@ def meta_webhook():
 if __name__ == "__main__":
     start_meta_worker()
     print(f"WhatsApp provider: {messaging.provider()}")
+    telegram.start(conversation.handle)
     scheduler.start()
     media.warm_up()
     print(f"Evening messages go out from {scheduler.send_hour()}:00 UAE time.")

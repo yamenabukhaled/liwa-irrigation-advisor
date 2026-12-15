@@ -239,3 +239,13 @@ class OptionalBucketTest(EnvTestCase):
         conn.close()
         c.db.create_farm(PHONE)
         self.assertEqual(c.db.get_farm(PHONE)["flow_is_default"], 0)
+
+
+class DeliveryStatusTest(EnvTestCase):
+    def test_failure_reason_is_shown(self):
+        st = [{"status": "failed", "recipient_id": "971500000001",
+               "errors": [{"code": 131031, "title": "Business Account locked"}]}, {"status": "read"}]
+        lines = meta.delivery_statuses({"entry": [{"changes": [{"value": {"statuses": st}}]}]})
+        self.assertIn("131031", lines[0])
+        self.assertNotIn("971500000001", lines[0])
+        self.assertEqual(lines[1], "delivery: read")

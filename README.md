@@ -111,9 +111,10 @@ Arabic and Urdu digits are understood, and EC readings in µS/cm are converted a
 | [`texts.py`](texts.py) | Every message and voice script in English, Arabic and Urdu |
 | [`media.py`](media.py) | Voice notes (edge-tts) and number-only picture cards (Pillow) |
 | [`db.py`](db.py) | SQLite: farms, workers, salinity readings, message log, evening sends |
-| [`scheduler.py`](scheduler.py) + [`messaging.py`](messaging.py) | The 6 pm message, sent through Meta or Twilio |
+| [`scheduler.py`](scheduler.py) + [`messaging.py`](messaging.py) | The 6 pm message, sent through Meta, Twilio or Telegram |
 | [`bot.py`](bot.py) | Flask webhooks for Meta (`/meta`) and Twilio (`/whatsapp`) |
 | [`meta.py`](meta.py) | Meta WhatsApp Cloud API: send text, pictures, voice notes and buttons; read incoming messages |
+| [`telegram.py`](telegram.py) | The same chat on Telegram: buttons, pictures and voice notes, with no tunnel needed |
 | [`manage.py`](manage.py) | Team tools: chat in the terminal, send now, report |
 
 ### Try it without WhatsApp
@@ -125,6 +126,10 @@ python manage.py send-now    # print tonight's message for every farm (dry run w
 python manage.py report      # farms, workers, salinity readings, sends and 👍 replies
 python -m unittest -v        # all tests, no internet needed
 ```
+
+### Testing
+
+[TESTING.md](TESTING.md) is the guide for testers: four simulated farms at real Liwa locations, the steps, the questions we ask afterwards, and a results table.
 
 ### Connect it to WhatsApp
 
@@ -144,7 +149,11 @@ With Meta, people tap buttons instead of typing: language, irrigation method, "s
 
 Set `WHATSAPP_PROVIDER=twilio` and the `TWILIO_*` and `PUBLIC_URL` values. In the sandbox settings, set **When a message comes in** to `https://<your-tunnel>/whatsapp` (POST), then send the sandbox's `join <code>` message from your phone.
 
-Either way, WhatsApp only delivers the evening message if the person has messaged the bot in the last 24 hours, which is one reason every message asks for a 👍.
+**Telegram (optional, works next to WhatsApp)**
+
+Message [@BotFather](https://t.me/BotFather), send `/newbot`, and put the token in `.env` as `TELEGRAM_BOT_TOKEN`. Run `python bot.py` and open the `t.me` link it prints. No tunnel, webhook or business account is needed. Adding workers by phone number only works on WhatsApp.
+
+On either WhatsApp service, WhatsApp only delivers the evening message if the person has messaged the bot in the last 24 hours, which is one reason every message asks for a 👍.
 
 ## Plan
 

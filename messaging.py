@@ -1,6 +1,7 @@
 """
-Send WhatsApp messages through Twilio or Meta's WhatsApp Cloud API.
-WHATSAPP_PROVIDER=meta|twilio (default twilio) picks which one; both need no extra packages.
+Send messages through Twilio, Meta's WhatsApp Cloud API, or Telegram.
+WHATSAPP_PROVIDER=meta|twilio (default twilio) picks the WhatsApp one; people on Telegram
+(addresses starting with telegram:) always get theirs there. No extra packages needed.
 """
 
 import base64
@@ -20,7 +21,7 @@ class Part:
     """One WhatsApp message: text, a media file (picture or voice), or both (picture + caption)."""
     text: str = ""
     media: Optional[Path] = None
-    buttons: list = field(default_factory=list)   # [(id, title)]: tap buttons (Meta only)
+    buttons: list = field(default_factory=list)   # [(id, title)]: tap buttons (Meta and Telegram)
 
 
 def provider() -> str:
@@ -58,7 +59,10 @@ def send_whatsapp(to: str, body: str, media_url: Optional[str] = None) -> str:
 
 
 def send_parts(to: str, parts: list) -> str:
-    """Send each part as its own WhatsApp message, through the configured provider."""
+    """Send each part as its own message, on Telegram or through the configured WhatsApp provider."""
+    import telegram
+    if telegram.is_telegram(to):
+        return telegram.send_parts(to, parts)
     if provider() == "meta":
         import meta
         return meta.send_parts(to, parts)

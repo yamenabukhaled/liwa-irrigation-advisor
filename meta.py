@@ -172,3 +172,17 @@ def parse_webhook(payload: dict) -> list:
                     item["body"] = msg.get(kind, {}).get("caption", "")
                 out.append(item)
     return out
+
+
+def delivery_statuses(payload: dict) -> list:
+    """Readable lines for Meta's delivery updates (sent, delivered, read, failed + reason). No phone numbers."""
+    lines = []
+    for entry in payload.get("entry", []):
+        for change in entry.get("changes", []):
+            for st in change.get("value", {}).get("statuses", []):
+                line = f"delivery: {st.get('status')}"
+                for err in st.get("errors", []):
+                    detail = (err.get("error_data") or {}).get("details") or err.get("message") or ""
+                    line += f" | {err.get('code')} {err.get('title', '')}: {detail}"
+                lines.append(line)
+    return lines
