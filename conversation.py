@@ -15,8 +15,9 @@ from typing import Optional
 import advice
 import db
 import media
+import satellite
 from messaging import Part
-from texts import CHOOSE_LANG, LANG_FLAGS_TEXT, METHOD_NAMES, WORKER_LANG_PROMPT_LANGS, say, t
+from texts import CHOOSE_LANG, LANG_FLAGS_TEXT, METHOD_NAMES, WORKER_LANG_PROMPT_LANGS, ZONES, say, t
 
 # Arabic-Indic and Persian/Urdu digits -> 0-9, Arabic decimal comma -> '.'
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.")
@@ -30,6 +31,9 @@ METHOD_CHOICES = {"1": "flood", "flood": "flood", "غمر": "flood", "کیاری
 
 HELP = {"help", "hi", "hello", "menu", "?", "مساعدة", "مرحبا", "السلام عليكم", "مدد", "سلام"}
 PLAN = {"plan", "خطة", "پلان"}
+CHECK = {"check", "فحص", "افحص", "چیک"}
+CHECK_YES = {"yes", "yes, check it", "نعم", "نعم، افحص", "ہاں", "ہاں، چیک کریں"}
+CHECK_NO = {"no, move it", "لا، غيّر الموقع", "نہیں، جگہ بدلیں"}
 SAVED = {"saved", "توفير", "بچت"}
 DONE = {"done", "تم", "خلاص", "ہو گیا", "ہوگیا"}
 RESET = {"reset"}
@@ -92,6 +96,13 @@ METHOD_BUTTONS = {
 SKIP_BUTTON = {"en": [("skip", "Skip")], "ar": [("skip", "تخطي")], "ur": [("skip", "نہیں")]}
 DONT_KNOW_BUTTON = {"en": [("dont_know", "Don't know")], "ar": [("dont_know", "لا أعرف")],
                     "ur": [("dont_know", "معلوم نہیں")]}
+
+CHECK_BUTTONS = {
+    "en": [("check_yes", "Yes, check it"), ("check_no", "No, move it")],
+    "ar": [("check_yes", "نعم، افحص"), ("check_no", "لا، غيّر الموقع")],
+    "ur": [("check_yes", "ہاں، چیک کریں"), ("check_no", "نہیں، جگہ بدلیں")],
+}
+_COORDINATES = re.compile(r"(-?\d+\.\d+)[,،\s]+(-?\d+\.\d+)")
 
 
 def choose_lang() -> list:
@@ -178,6 +189,11 @@ def _route(phone, text, lat, lon, media_type):
         return choose_lang()
     if farm["step"] != "done":
         return _setup(farm, text, word, lat, lon)
+    typed = _COORDINATES.fullmatch(text)
+    if lat is None and typed:
+        lat, lon = float(typed[1]), float(typed[2])
+    if lat is not None:
+        return _move_farm(farm, lat, lon)
     return _command(farm, text, word)
 
 
@@ -306,6 +322,12 @@ def _command(farm: dict, text: str, word: str):
             return t(lang, "bad_phone")
         key = "worker_removed" if db.remove_worker(worker_phone, phone) else "worker_not_found"
         return t(lang, key, phone=worker_phone.replace("whatsapp:", ""))
+    if word in CHECK:
+        return _check_preview(farm)
+    if word in CHECK_YES:
+        return _check(farm)
+    if word in CHECK_NO:
+        return t(lang, "check_move")
     if word in SAVED:
         return _with_forecast(farm, lambda f, fc: advice.savings_text(f, fc))
     if is_done(word):
@@ -313,6 +335,42 @@ def _command(farm: dict, text: str, word: str):
     if word in HELP:
         return t(lang, "help")
     return t(lang, "unknown")
+
+
+def _move_farm(farm: dict, lat: float, lon: float) -> list:
+    """A location sent after setup moves the farm there, then asks if the picture is right."""
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return t(farm["lang"], "bad_location")
+    return _check_preview(db.update_farm(farm["phone"], lat=lat, lon=lon))
+
+
+def _check_preview(farm: dict) -> list:
+    """CHECK, step 1: the latest satellite picture, so the farmer can confirm it's their farm."""
+    lang = farm["lang"]
+    try:
+        picture = satellite.preview(farm["lat"], farm["lon"], farm["palms"])
+    except Exception as e:
+        print(f"satellite picture failed: {e}")
+        return t(lang, "check_no_images")
+    return [Part(t(lang, "check_confirm", palms=farm["palms"]), picture, buttons=CHECK_BUTTONS[lang])]
+
+
+def _check(farm: dict) -> list:
+    """CHECK, step 2: has any part of the farm lost its green since last year?"""
+    lang = farm["lang"]
+    try:
+        r = satellite.check(farm["lat"], farm["lon"], farm["palms"])
+    except Exception as e:
+        print(f"satellite check failed: {e}")
+        return t(lang, "check_no_images")
+    if r.kind == "not_green":
+        return t(lang, "check_not_green") + t(lang, "check_move")
+    values = {}
+    if r.kind == "look":
+        values = {"zone": ZONES[lang][r.zone], "link": f"https://maps.google.com/?q={r.lat},{r.lon}"}
+    if r.kind in ("look", "paler"):
+        values["pct"] = max(5, round(r.drop_pct / 5) * 5)     # nearest 5: it's an estimate
+    return [Part(t(lang, f"check_{r.kind}", **values), r.picture)]
 
 
 def _add_worker(farm: dict, text: str) -> str:

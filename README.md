@@ -94,6 +94,7 @@ Owner commands:
 | `PLAN` / `خطة` / `پلان` | Tomorrow's pump time |
 | `EC 7.5` | Save a new salinity reading |
 | `SAVED` / `توفير` / `بچت` | Water saved this week compared with the usual pump time |
+| `CHECK` / `فحص` / `چیک` | Satellite check: is part of the farm losing its green? |
 | `WORKER 0501234567 [urdu/arabic]` | Add a worker |
 | `WORKERS`, `REMOVE 0501234567` | List or remove workers |
 | 👍 / `DONE` | Confirm watering (logged as evidence) |
@@ -101,12 +102,23 @@ Owner commands:
 
 Arabic and Urdu digits are understood, and EC readings in µS/cm are converted automatically. Voice notes use [edge-tts](https://github.com/rany2/edge-tts), a free, unofficial interface to Microsoft's neural voices. It's fine for a prototype; a real launch would switch to Azure Speech, which offers the same voices.
 
+### CHECK: a look at the farm from space
+
+Farmers who are told to water less want to know their palms are coping. `CHECK` answers that, and says where to look first:
+
+1. The bot sends the latest satellite picture with a square around the farm (sized from the palm count) and asks *"Is this your farm?"*. A new location pin moves it.
+2. It compares each part of the farm with the same part in the same weeks last year, using free Sentinel-2 images (10 m pixels, no key needed).
+3. The answer is **look here first** (with a before and after picture, a map pin and a checklist), **whole farm paler**, **nothing stands out**, or **I can't tell**.
+
+Comparing each part with itself means roads, buildings and gaps between palms cancel out. We tried the method on about 2,000 farm-size squares across Liwa: about 10% were flagged, and a second set of images confirmed 87% of those. That shows the change is real, not what caused it. **A satellite can't tell dry palms from salt or from palms the farmer removed**, so the bot asks the farmer to go and look. The limits in `satellite.py` are our own, and farms under about 60 palms are too small to check.
+
 ### Code
 
 | File | Role |
 |---|---|
 | [`irrigation.py`](irrigation.py) | The salinity-aware calculation |
 | [`advice.py`](advice.py) | Turns a farm + forecast into tomorrow's advice, with a fixed weekly flush day |
+| [`satellite.py`](satellite.py) | `CHECK`: compares the farm with the same weeks last year |
 | [`conversation.py`](conversation.py) | Setup questions and commands |
 | [`texts.py`](texts.py) | Every message and voice script in English, Arabic and Urdu |
 | [`media.py`](media.py) | Voice notes (edge-tts) and number-only picture cards (Pillow) |
