@@ -2,7 +2,7 @@
 
 Tatweer Hackathon Edition 2, Track 1: Environment.
 
-A WhatsApp-based irrigation advisor for date palm farms in Liwa, Al Dhafra. Each evening, the farmer gets a voice note in Arabic or Urdu that says how long to run the pump tomorrow and which day to run it longer to flush salt below the roots.
+A chat-based irrigation advisor for date palm farms in Liwa, Al Dhafra. It runs on Telegram, and we also built a WhatsApp version. Each evening, the farmer gets a picture card and a voice note in English, Arabic or Urdu that say how long to run the pump tomorrow and which day to run it longer to flush salt below the roots.
 
 ## The problem
 
@@ -48,7 +48,7 @@ python -m unittest -v            # all tests
 
 The values marked `ASSUMPTION` in the code (efficiencies, palm spacing, canopy cover, usual pump time) will be replaced with real values from the farmers we test with.
 
-## WhatsApp bot
+## The chat bot
 
 The bot is built so that **a farm worker never has to read or type**. Many workers on Liwa farms are migrants, and some can't read, so there are two roles:
 
@@ -60,7 +60,7 @@ The bot is built so that **a farm worker never has to read or type**. Many worke
 The first time the owner messages the bot, it asks a few questions in **English, Arabic or Urdu**:
 
 1. Language
-2. Farm location (a WhatsApp location pin)
+2. Farm location (a location pin)
 3. Number of palms
 4. Irrigation method (flood, bubbler or drip)
 5. Bucket test: seconds to fill a 10-liter bucket at one palm, which gives the pump flow
@@ -170,13 +170,13 @@ On either WhatsApp service, WhatsApp only delivers the evening message if the pe
 ## Plan
 
 1. Salinity-aware calculation with tests **(done)**
-2. WhatsApp webhook **(done)**
+2. WhatsApp and Telegram chat **(done)**
 3. Setup chat, with farm profiles and salinity readings stored in SQLite **(done)**
 4. Evening message for each farm **(done)**
 5. Arabic and Urdu messages, voice notes and picture cards for workers who can't read **(done, native-speaker review pending)**; understanding workers' voice notes and reading the EC meter from a photo next
-6. Testing with real farmers by 15 December
-7. Impact numbers: groundwater saved per farm per season, and the salinity trend
-8. Stretch goal: monthly Sentinel-2 greenness check against neighbouring farms
+6. Testing with two people on simulated Liwa farms **(done, see [TESTING.md](TESTING.md))**; a trial with real Liwa farmers next
+7. Impact numbers: groundwater saved per farm per season, and the salinity trend, measured in that trial
+8. `CHECK`: Sentinel-2 comparison with the same weeks last year **(done)**
 9. Final submission by 19 December
 
 ## Sources
