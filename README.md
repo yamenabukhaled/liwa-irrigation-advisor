@@ -6,6 +6,8 @@ A chat-based irrigation advisor for date palm farms in Liwa, Al Dhafra. It runs 
 
 **[Open the live dashboard](https://liwa-irrigation-dashboard.vercel.app)**: an overview of 42 simulated farms for local authorities, using the live weather forecast and the same calculation as the bot.
 
+**[See the proof](proof/README.md)**: the evening plan, a CHECK result, the dashboard, tester feedback and test results in one place.
+
 ## The problem
 
 Liwa farms water their palms with salty groundwater, and many run their pumps the same amount every day whatever the weather or the salinity of the well. Using too much water drains the aquifer and pulls up saltier water. Using too little lets salt build up around the roots. Across Abu Dhabi, around 8,000 farms have been abandoned because of salinity, and date palms face yield losses of up to 50%.
