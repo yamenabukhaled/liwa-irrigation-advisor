@@ -6,7 +6,7 @@ A chat-based irrigation advisor for date palm farms in Liwa, Al Dhafra. It runs 
 
 **[Open the live dashboard](https://liwa-irrigation-dashboard.vercel.app)**: an overview of 42 simulated farms for local authorities, using the live weather forecast and the same calculation as the bot.
 
-**[See the proof](proof/README.md)**: the evening plan, a CHECK result, the dashboard, tester feedback and test results in one place.
+**[For the judges](JUDGES.md)**: proof it works, how it works, what is new and what is real, in one place.
 
 ## The problem
 
