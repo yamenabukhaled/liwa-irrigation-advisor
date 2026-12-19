@@ -4,6 +4,7 @@
 
 | Proof | Where |
 |---|---|
+| **Final demo video** | [youtu.be/mqYQrvOfFAE](https://youtu.be/mqYQrvOfFAE) |
 | Video: test and simulation, in English and Arabic | [youtu.be/E2bFT_H_Jn0](https://youtu.be/E2bFT_H_Jn0) |
 | Dashboard you can use now (simulated farms) | [liwa-irrigation-dashboard.vercel.app](https://liwa-irrigation-dashboard.vercel.app) |
 | What our two testers said, and what we changed | [TESTING.md](TESTING.md#results) |

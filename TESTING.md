@@ -65,6 +65,6 @@ Testers who read Arabic or Urdu should pick that language at the start; the farm
 | What they said | First version: the chat felt clumsy and the picture card looked rough. A farmer who can't take a reading should be able to say "don't know" and use a typical value. Improved version: nice, intuitive and very accessible, with no further changes to suggest. | Also found it intuitive and accessible. The Arabic voice note is not good enough yet: the pronunciation needs work. The Urdu voice should be reviewed too, as it may have the same problem. |
 | What we changed or will change | Done: simpler questions, a "Don't know" button that uses a typical value, and a redrawn picture card. | Next: improve the Arabic pronunciation, and have native speakers review the Arabic and Urdu voice notes. |
 
-The test farms are simulated. The [demo video](https://youtu.be/E2bFT_H_Jn0) shows a full run in English and in Arabic.
+The test farms are simulated. The [test and simulation video](https://youtu.be/E2bFT_H_Jn0) shows a full run in English and in Arabic. The [final demo video](https://youtu.be/mqYQrvOfFAE) also shows CHECK and the dashboard.
 
 `py manage.py report` prints the full record of each test (setup answers, plans sent and 👍 replies).
