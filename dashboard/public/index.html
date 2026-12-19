@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f8f7f0">
+  <title>Spoffee · Liwa Oasis</title>
+  <link rel="icon" href="data:,">
+  <style>/*style.css*/</style>
+</head>
+<body>
+<svg class="contours" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g id="lines"></g></svg>
+<header>
+  <button id="brand" data-view="overview" aria-label="Spoffee overview">Spoffee</button>
+  <div class="context"><button class="demo" data-action="about">Simulated farms</button><time id="today"></time><button class="info" aria-label="Data and methodology" data-action="about">i</button></div>
+</header>
+<main>
+  <div class="split" id="region" hidden>
+    <section class="copy" id="left"></section>
+    <div class="mapSlot">
+    <section id="map" aria-label="Satellite map of Liwa Oasis">
+      <div id="viewport" tabindex="0" aria-label="Use arrow keys to pan, plus and minus to zoom">
+        <div id="world">
+          <img id="wide" src="/*CONTEXT*/" alt="" draggable="false">
+          <img src="/*IMAGE*/" alt="Liwa agricultural plots, Esri World Imagery" draggable="false">
+          <svg id="parcels" viewBox="0 0 1200 1100" aria-hidden="true"></svg>
+        </div>
+        <div id="pins"></div>
+      </div>
+      <div class="mapTitle"><strong>Liwa Oasis</strong><span>Al Dhafra, Abu Dhabi</span></div>
+      <button class="mapButton expand" data-action="expand" aria-label="Expand map"><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"><path d="M3 8V3H8 M12 3H17V8 M17 12V17H12 M8 17H3V12"/></svg></button>
+      <div id="zoom"><button data-action="zoomIn" aria-label="Zoom in">+</button><button data-action="zoomOut" aria-label="Zoom out">−</button></div>
+      <button class="mapButton fit" data-action="fit">Fit farms</button>
+      <div id="legend"></div><div id="tip" hidden></div>
+      <small class="credit">Esri World Imagery · Maxar, Earthstar Geographics &amp; GIS Community</small>
+    </section>
+    </div>
+  </div>
+  <section id="analytics" hidden></section>
+</main>
+<footer>
+  <button id="source" data-action="about"></button>
+  <nav aria-label="Dashboard views"><span id="indicator"></span>
+    <button data-view="overview">Overview</button><button data-view="farms">Farms</button>
+    <button data-view="insights">Insights</button><button data-view="impact">Impact</button>
+  </nav>
+</footer>
+<dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+<script>const DATA=/*DATA*/;</script>
+<script>/*map.js*/</script>
+<script>/*app.js*/</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Only the read-only dashboard and shared calculator belong to this deployment.
+/*
+!/vercel.json
+!/irrigation.py
+!/api
+/api/*
+!/api/outlook.py
+!/dashboard
+/dashboard/*
+!/dashboard/__init__.py
+!/dashboard/__main__.py
+!/dashboard/model.py
+!/dashboard/plots.json
+!/dashboard/forecast.json
+!/dashboard/build.cjs
+!/dashboard/public
