@@ -10,6 +10,75 @@ A chat-based irrigation advisor for date palm farms in Liwa, Al Dhafra. It runs 
 
 Liwa farms water their palms with salty groundwater, and many run their pumps the same amount every day whatever the weather or the salinity of the well. Using too much water drains the aquifer and pulls up saltier water. Using too little lets salt build up around the roots. Across Abu Dhabi, around 8,000 farms have been abandoned because of salinity, and date palms face yield losses of up to 50%.
 
+## How it works
+
+```mermaid
+flowchart TD
+    F["<b>Farmer on Telegram</b><br/>location, palms, method,<br/>pump flow, well salinity"]
+    W["<b>Open-Meteo</b><br/>live weather forecast"]
+    S["<b>Sentinel-2</b><br/>satellite images"]
+
+    B["<b>Chat bot</b><br/>conversation.py"]
+    D[("<b>SQLite database</b><br/>farms, salinity, replies")]
+    C["<b>Irrigation calculator</b><br/>irrigation.py + advice.py<br/>FAO-56 water need<br/>FAO-29 salt flush"]
+    K["<b>CHECK</b><br/>satellite.py<br/>this year vs last year"]
+
+    P["<b>Every evening</b><br/>picture card + voice note:<br/>pump minutes for tomorrow"]
+    L["<b>Look here first</b><br/>before and after picture,<br/>map pin"]
+    A["<b>Dashboard</b><br/>42 simulated farms"]
+
+    F --> B --> D --> C
+    W --> C --> P
+    D --> K
+    S --> K --> L
+    C --> A
+    P -. "farmer replies 👍" .-> B
+
+    classDef input fill:#E3F1D3,stroke:#7FAE5A,color:#17362A
+    classDef process fill:#245A41,stroke:#17362A,color:#FFFFFF
+    classDef output fill:#B5DA8C,stroke:#4E8A3A,color:#17362A
+    class F,W,S input
+    class B,D,C,K process
+    class P,L,A output
+    linkStyle default stroke:#5E9A4B,stroke-width:2px
+```
+
+1. **Setup:** the farmer answers a few questions once. The answers are stored in the database.
+2. **Calculate:** the calculator turns the forecast into the water each palm needs, then adds a weekly salt flush if the well is salty.
+3. **Deliver:** every evening the bot sends a picture card and a voice note in English, Arabic or Urdu.
+4. **Confirm:** the farmer taps 👍 after watering, and the reply is saved.
+5. **Check:** when the farmer sends `CHECK`, the bot compares satellite images of the farm with the same weeks last year.
+
+The dashboard uses the same calculator with simulated farms. It isn't connected to the bot's database.
+
+## What is new
+
+| What | Why it matters | Where to see it |
+|---|---|---|
+| **Salt and water in one number** | Watering less saves the aquifer, but too little lets salt build up. The bot works out the balance and gives the farmer only the minutes. | [`irrigation.py`](irrigation.py), [`advice.py`](advice.py) |
+| **CHECK compares the farm with its own past** | Roads, buildings and gaps between palms look the same every year, so they cancel out. The farmer learns where to look first. | [`satellite.py`](satellite.py) |
+| **Made for workers who can't read** | The plan is a card of numbers and icons and a voice note. The reply is a 👍. | [`media.py`](media.py), [`texts.py`](texts.py) |
+| **No sensors and no new app** | A farm can start with only a phone and a typical salinity value. | [`conversation.py`](conversation.py) |
+
+We tried the CHECK method on about 2,000 farm-size squares across Liwa. It flagged about 10%, and a second set of images confirmed 87% of those. That shows the change is real, not what caused it.
+
+## What is real
+
+| Part | Status |
+|---|---|
+| Weather forecast | **Live** (Open-Meteo) |
+| Satellite images in CHECK | **Live** (Sentinel-2). The limits for a warning are our own. |
+| Telegram bot: setup, plans, voice notes, 👍, CHECK | **Working.** It runs on our computer, so it answers only while we have it switched on. |
+| WhatsApp version | **Working prototype** on a test number, not a public service |
+| Water and salt calculation | **Real FAO methods.** Palm spacing, canopy cover and irrigation efficiency are our assumptions. |
+| People who tested it | **Real:** a mathematics professor and a civil engineer |
+| Farms they tested with | **Simulated**, at real Liwa locations with live weather |
+| Farm shown in the CHECK demo | **Real farm and real images**, found by satellite. The palm count is our estimate, and we don't know why the corner changed. |
+| Dashboard | **Simulated:** 42 farms with made-up salinity, pump habits and replies. The forecast and the calculation are real. |
+| Water savings (58%, 32% and the dashboard figures) | **Estimates** against assumed pumping habits, not measured on a farm |
+
+**Not done yet:** a trial with real Liwa farmers, and a native-speaker review of the Arabic and Urdu. A tester told us the Arabic pronunciation needs work.
+
 ## First piece of work: the salinity-aware calculation
 
 [`irrigation.py`](irrigation.py) turns a weather forecast and one salinity reading from the well into pump minutes for each palm:
