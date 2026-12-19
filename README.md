@@ -4,6 +4,8 @@ Tatweer Hackathon Edition 2, Track 1: Environment.
 
 A chat-based irrigation advisor for date palm farms in Liwa, Al Dhafra. It runs on Telegram, and we also built a WhatsApp version. Each evening, the farmer gets a picture card and a voice note in English, Arabic or Urdu that say how long to run the pump tomorrow and which day to run it longer to flush salt below the roots.
 
+**[Open the live dashboard](https://liwa-irrigation-dashboard.vercel.app)**: an overview of 42 simulated farms for local authorities, using the live weather forecast and the same calculation as the bot.
+
 ## The problem
 
 Liwa farms water their palms with salty groundwater, and many run their pumps the same amount every day whatever the weather or the salinity of the well. Using too much water drains the aquifer and pulls up saltier water. Using too little lets salt build up around the roots. Across Abu Dhabi, around 8,000 farms have been abandoned because of salinity, and date palms face yield losses of up to 50%.
@@ -127,6 +129,7 @@ Comparing each part with itself means roads, buildings and gaps between palms ca
 | [`bot.py`](bot.py) | Flask webhooks for Meta (`/meta`) and Twilio (`/whatsapp`) |
 | [`meta.py`](meta.py) | Meta WhatsApp Cloud API: send text, pictures, voice notes and buttons; read incoming messages |
 | [`telegram.py`](telegram.py) | The same chat on Telegram: buttons, pictures and voice notes, with no tunnel needed |
+| [`dashboard/`](dashboard/README.md) | Authority dashboard with simulated farms, hosted at [liwa-irrigation-dashboard.vercel.app](https://liwa-irrigation-dashboard.vercel.app) |
 | [`manage.py`](manage.py) | Team tools: chat in the terminal, send now, report |
 
 ### Try it without WhatsApp
